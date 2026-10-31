@@ -10,6 +10,7 @@ export interface Work {
   tags: string[];
   image?: string;
   itchUrl?: string;
+  availability?: string;
   metadata?: Record<string, string>;
 }
 
@@ -1886,62 +1887,79 @@ const gameWorks: Work[] = [
   {
     id: "game-1",
     title: "Vafi",
-    description: "Vafi is a first-person exploration puzzle game about perception, uncertainty, and finding color in a grayscale world.\n\nGuided only by a fading flashlight, you’ll navigate a shifting maze, uncover hidden perspective puzzles, and learn to see beyond what first appears visible. Every discovery brings you closer to restoring the color that was never truly gone.",
-    tags: ["3D", "Adventure", "Mystery"],
-    image: "/logos/vafi.png",
+    description: "Vafi is a short, first-person story game about a garden, three childhood friends, and a world without color.\n\nThe garden is entirely gray. Ten years after a summer morning spent there, Charles returns to the overgrown garden, finds a letter left by his old friends, and carries a lantern that brings back color to whatever falls inside its glow. The friends hid three messages in that garden, painted so that they vanish into the gray. Light them, line them up, and follow them to what was buried for him.\n\n• Soft-toy, faceless figures in a hand-built garden\n• Puzzles built on one idea: some things can only be seen in color\n• English and Chinese, switchable at any time",
+    tags: ["3D", "Narrative", "Puzzle"],
+    image: "/covers/vafi-itch-20261101.png",
     itchUrl: "https://lvkksyringa.itch.io/vafi",
     metadata: {
       Engine: "Godot",
-      Role: "Solo developer - design, writing, code, art",
-      Innovation: "Mechanic as theme: a full-screen monochrome filter hides color except inside the flashlight beam. Each puzzle uses RGB colors chosen to collapse toward the gray wall under BT.601 grayscale conversion, making accessibility and visual perception the core puzzle language. Restoring color at the end becomes a wish for visually impaired players.",
+      Role: "Sole writer and designer: original story and dialogue, game concept, puzzle and level design, creative direction, development and iteration.",
+      Innovation: "Different colors are matched to the same grayscale brightness using BT.601 weights, hiding messages in plain sight. A lantern restores color within a local sphere; lens matching, perspective alignment and flower counting turn three friendships into three ways of observing the same garden. The final color reveal resolves both the mechanic and the friends' promise. This is a fictional perceptual constraint, not a medical simulation of color-vision deficiency.",
     },
   },
   {
     id: "game-4",
     title: "Infinity",
-    description: "Infinity is a first-person atmospheric puzzle experience inspired by the tesseract sequence in Interstellar.\n\nFall through a black hole into an impossible archive where a bedroom, a library, and fragments of memory repeat across time. Drift through zero gravity, follow their echoes, tune dust waves, resonate a bookshelf, and transmit one final message: STAY. An unofficial, non-commercial portfolio project inspired by Interstellar.",
-    tags: ["3D", "Adventure", "Mystery"],
-    image: "/logos/infinity.png",
+    description: "A short, quiet first-person sci-fi puzzle game, inspired by Interstellar.\n\nFall through a black hole into a gilded archive of time where a childhood bedroom floats. A watch is the only thing that travels with you: turn its crown to switch between a morning in the past and the same room a hundred years later. What you change in the past stays changed. Open the room, cross the bridges of books, and keep a promise.\n\nNo failure state, about 10 minutes. Best with headphones. English and Simplified Chinese.\n\nUnofficial, non-commercial fan work, not affiliated with the film’s makers.",
+    tags: ["3D", "Narrative", "Puzzle", "Sci-Fi"],
+    image: "/covers/infinity-itch-20261101.png",
     itchUrl: "https://lvkksyringa.itch.io/infinity",
     metadata: {
       Engine: "Godot",
-      Role: "Solo developer - design, writing, code, art",
+      Role: "Sole game writer and designer: scenario and narrative adaptation, concept, puzzle and level design, creative direction, development and iteration. Interstellar's characters and world remain the original creators' IP.",
+      Innovation: "Only the watch travels between two eras: objects stay behind, but changes made in the past persist in the future. Puzzles carry knowledge and consequences across time, while procedurally assembled book bridges grow along authored routes. The 3.0 redesign removes fuel and failure to focus on causality, exploration and keeping a promise.",
     },
   },
   {
     id: "game-5",
     title: "Safe Harbor",
     description: "Safe Harbor is a fan-made digital adaptation of the tabletop board game Up the River — a local hot-seat race down a shifting river, for 2 to 3 players (any seat human or AI).\n\nGuide three pieces past sandbanks and reefs toward the harbor, but the river never plays the same way twice. Each round rolls its own weather: Clear Skies lets a lucky roll be split between two of your pieces, Feeding Frenzy turns a shared tile into a dice-off duel, Easy Chartering hands you two rolls and lets you choose. Abilities you pick up along the way — Ignore Sandbank, Disrupt Reroll, Reroll Weather, Roll -1 — let you bend a bad round in your favor, or someone else's against you. Linger too close to the falls when the tide turns, and you're swept back.\n\nEvery roll, every choice, every clash is something you trigger yourself — nothing resolves automatically, whether you're playing against friends or AI opponents.\n\nFully playable in English and Chinese, with pixel art, a custom-built UI, and its own soundtrack.\n\nThis is an unofficial, non-commercial fan project, adapting the original tabletop ruleset for solo and local play. All credit for the original game design goes to its creators.",
-    tags: ["2D", "Board Game", "Strategy"],
-    image: "/logos/safeharbor.png",
+    tags: ["2D", "Tabletop", "Strategy"],
+    image: "/covers/safeharbor-itch-20261101.png",
     itchUrl: "https://lvkksyringa.itch.io/safeharbor",
     metadata: {
       Engine: "Godot",
-      Role: "Solo developer - design, code, art (This game was modified as a team work in USC SCA Summer Program. I was a mechanic designer, then I digitalized the physical game independently.)",
+      Role: "Co-designer of the tabletop adaptation with Jiaqi Zhang, Zean Zhou and Ewon Suh: shared design, playtesting and iteration in USC SCA Summer Program, 18355 Essentials of Game Design. I independently digitized and refined the game in Godot.",
+      Innovation: "Shared weather, limited-use abilities and a withdrawing tide create tactical choices around a simple race. The digital adaptation makes rolls, split movement and duels explicit player actions, with contextual guidance, human or AI seats and a bilingual interface.",
     },
   },
   {
     id: "game-2",
-    title: "What's Under the Mask?",
-    description: "What's Under the Mask is a short 2D memory puzzle game about seeing, hiding, and remembering.\n\nMove the mask to reveal the hidden colors beneath the blocks. The more you rely on the mask, the more pressure you create: in later stages, your mask time becomes limited, and in Endless Mode your HP constantly drains while you search for pairs.\n\nClear each matrix, chase a Perfect Memory run, or challenge yourself in Endless Mode as the drain speed keeps rising.",
-    tags: ["2D", "Pixels", "Puzzle"],
-    image: "/logos/whatsunderthemask.png",
+    title: "Under the Mask",
+    description: "Under the Mask is a colorful puzzle game about curiosity, matching pairs, and choosing how much to reveal.\n\nMove your mask across a playful toy board to uncover hidden shapes. Keep it open while you search, or close it to save energy and trust your memory—the choice is yours.\n\nSwitch between a small, energy-saving mask and a wide view that reveals more but drains faster. Explore four short stages, collect little keepsakes, and unlock Endless Mode, where matching pairs restores HP and the drain grows stronger every six pairs.\n\nTake a peek. Find a pair. Play your way.\n\nFeatures\n• Colorful toy boards with varied layouts\n• Two mask sizes for different search strategies\n• Four introductory stages and a replayable Endless Mode\n• English and Simplified Chinese",
+    tags: ["2D", "Puzzle", "Memory"],
+    image: "/covers/underthemask-itch-20261101.jpg",
     itchUrl: "https://lvkksyringa.itch.io/underthemask",
     metadata: {
       Engine: "Godot",
-      Role: "Solo developer - design, writing, code, art",
-      Innovation: "Created for Global Game Jam 2026 under the theme Mask. I reworked the classic color-pairing puzzle around a reveal mask and built a stable random generation algorithm: select two positions from a coordinate array, select one color from a color array, then spawn a matched pair. The result challenges both memory and reaction speed.",
+      Role: "Project lead throughout development: original gameplay and paired-block generation design, game planning, programming, level design, balance and iteration.",
+      Innovation: "An original pair-first generation rule creates matched tiles in two unused positions, preserving pairs as layouts vary. The reveal mask turns information into a resource: opening it and choosing its size trade visibility against energy. The idea evolved from the January Global Game Jam 1.x prototype through April's 2.x to the 3.0 toy-board release, keeping the memory mechanic while rebuilding its presentation and progression.",
     },
   },
   {
     id: "game-3",
-    title: "After Light",
-    description: "What did you lose? What do you still recall?",
-    tags: ["2D", "Pixels", "Plot"],
-    image: "/logos/afterlight.png",
+    title: "AfterLight",
+    description: "Five mementos. Room for four.\n\nA candle lights the way into a house that feels familiar, though you cannot remember why. Search its rooms, examine the small things left behind, and carry fragments of a life into a corridor of unfinished paintings.\n\nYou can hold only two mementos at a time, and one must remain behind forever. What you keep shapes the memories you recover; how you face the gaps shapes what comes next.\n\nAfterLight is a short pixel-art narrative game about memory, absence, and staying beside someone.\n\nEnglish and Simplified Chinese / Keyboard exploration / Two narrative endings",
+    tags: ["2D", "Narrative", "Pixel Art"],
+    image: "/covers/afterlight-itch-20261101.png",
+    itchUrl: "https://lvkksyringa.itch.io/afterlight",
     metadata: {
       Engine: "Godot",
-      Role: "Solo developer - design, writing, code",
+      Role: "Sole writer and designer: original story, dialogue, game concept, narrative and level design, creative direction, development and iteration.",
+      Innovation: "Five mementos, four spaces and a two-item carrying limit make an unavoidable absence part of play. The omitted object determines the missing memory; two earlier choices about the diary and a familiar voice shape separate warm and bittersweet endings. The outcome grows from exploration and attitude, not a last-minute ending-selection button.",
+    },
+  },
+  {
+    id: "game-6",
+    title: "Abyssky",
+    description: "A rescue robot. A shattered research campus. One person he refuses to leave behind.\n\nAbyssky is a narrative action game set among buildings suspended by a gravity disaster. As Nefos, cross the broken campus to reach Aurora, the scientist who created him. Change gravity, time your grapples and find a path through structures that no longer agree on which way is down.\n\nThe damage carried through the journey becomes part of the final rescue. Interactive cinematic sequences lead to two authored endings, connecting the cost of traversal to a story about care, sacrifice and returning together.",
+    tags: ["3D", "Narrative", "Sci-Fi", "Action"],
+    image: "/covers/abyssky-flower-20261101.png",
+    availability: "Portfolio showcase · No public download",
+    metadata: {
+      Engine: "Unreal Engine 5.8.1",
+      Role: "Sole writer and designer: original concept, game planning, worldbuilding, story and dialogue, storyboards, cinematics, mechanics, level and map design, and creative direction.",
+      Innovation: "Four-direction gravity and a timed grapple turn floating architecture into a traversal problem. Accumulated damage makes the physical cost of rescue matter to the ending. A rising, narrowing distribution of buildings shapes the large-scale route, while authored camera movement, dialogue and player input connect action to character-driven cinematics.",
     },
   },
 ];

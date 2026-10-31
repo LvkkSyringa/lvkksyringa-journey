@@ -217,7 +217,9 @@ body::-webkit-scrollbar {
 }
 
 .work-card-media-game {
-  height: min(28vh, 16.25rem);
+  /* The six itch-style covers share a 630:500 ratio. Preserve the full artwork. */
+  height: auto;
+  aspect-ratio: 63 / 50;
 }
 
 .carousel-nav {

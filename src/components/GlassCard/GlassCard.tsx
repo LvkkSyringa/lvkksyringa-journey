@@ -139,7 +139,7 @@ function WorkCardContent({ work, active, onClose, onFullscreen }: {
         <button
           type="button"
           aria-label="Close work"
-          className="absolute right-4 top-4 z-20 text-xl text-white/40 transition-colors hover:text-white/80"
+          className={`absolute right-4 top-4 z-20 text-xl transition-colors ${isGame ? "flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white/80 backdrop-blur-sm hover:bg-black/75 hover:text-white" : "text-white/40 hover:text-white/80"}`}
           onClick={onClose}
         >
           ✕
@@ -159,7 +159,7 @@ function WorkCardContent({ work, active, onClose, onFullscreen }: {
               fill
               sizes={active ? "(max-width: 1280px) 48vw, 672px" : "(max-width: 1280px) 28vw, 420px"}
               fetchPriority={active ? "high" : "low"}
-              className={isGame ? "object-contain p-8" : "object-contain"}
+              className="object-contain"
             />
           </div>
         )}
@@ -193,7 +193,7 @@ function WorkCardContent({ work, active, onClose, onFullscreen }: {
               ) : isGame ? (
                 <div className="flex text-base">
                   <span className="w-28 shrink-0 tracking-wider text-white/35">Play</span>
-                  <span className="text-white/40 italic">Coming soon!</span>
+                  <span className="text-white/40 italic">{work.availability ?? "Coming soon!"}</span>
                 </div>
               ) : null}
 
