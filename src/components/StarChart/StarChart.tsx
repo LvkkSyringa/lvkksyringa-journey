@@ -4,6 +4,8 @@ import { useRef, useEffect, useCallback, useState, useMemo } from "react";
 import type { Work } from "@/data/works";
 import { constellations, getTags } from "@/data/works";
 import AboutPanel from "@/components/AboutPanel";
+import { BLACK_HOLE_DISC_WIDTH_SCALE, getBlackHoleTexture } from "./blackHoleTexture";
+import { drawBlackHoleJets, JET_REACH } from "./blackHoleJets";
 
 /* ══════════════════════════════════════════════════════════
    Types
@@ -194,6 +196,32 @@ function genBgStars(n: number, seed: number): StarData[] {
   });
 }
 
+const SKY_TILE_SIZE = 640;
+const SKY_PALETTE = ["181,204,244", "210,224,250", "221,196,233", "241,220,194"];
+const SKY_OPACITY = [0.26, 0.38, 0.51, 0.68] as const;
+
+function buildSkyTile(tileX: number, tileY: number) {
+  const random = seededRand((Math.imul(tileX, 73856093) ^ Math.imul(tileY, 19349663)) + 9824);
+  const paths = SKY_PALETTE.map(() => SKY_OPACITY.map(() => new Path2D()));
+  const halos = new Path2D();
+  for (let i = 0; i < 255; i++) {
+    const x = (tileX + random(0, 1)) * SKY_TILE_SIZE;
+    const y = (tileY + random(0, 1)) * SKY_TILE_SIZE;
+    const brightness = random(0, 1);
+    const radius = 0.68 + brightness ** 3 * 1.48;
+    const color = Math.floor(random(0, SKY_PALETTE.length));
+    const intensity = Math.floor(brightness ** 1.55 * SKY_OPACITY.length);
+    const stars = paths[color][intensity];
+    stars.moveTo(x + radius, y);
+    stars.arc(x, y, radius, 0, Math.PI * 2);
+    if (brightness > 0.965) {
+      halos.moveTo(x + radius * 1.75, y);
+      halos.arc(x, y, radius * 1.75, 0, Math.PI * 2);
+    }
+  }
+  return { paths, halos };
+}
+
 /* ══════════════════════════════════════════════════════════
    Camera Helpers
    ══════════════════════════════════════════════════════════ */
@@ -212,6 +240,7 @@ export default function StarChart({ onSelectWork, isWorkOpen = false }: StarChar
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const animRef = useRef<number>(0);
+  const skyTilesRef = useRef(new Map<string, ReturnType<typeof buildSkyTile>>());
 
   const [view, setView] = useState<"main" | "constellation">("main");
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -343,6 +372,42 @@ export default function StarChart({ onSelectWork, isWorkOpen = false }: StarChar
     canvas.style.height = `${h}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
+    const skyTiles = skyTilesRef.current;
+    const drawDistantStars = ({ cx, cy, zoom }: Camera) => {
+      const halfWidth = w / (2 * zoom) + 5;
+      const halfHeight = h / (2 * zoom) + 5;
+      const left = Math.floor((cx - halfWidth) / SKY_TILE_SIZE);
+      const right = Math.floor((cx + halfWidth) / SKY_TILE_SIZE);
+      const top = Math.floor((cy - halfHeight) / SKY_TILE_SIZE);
+      const bottom = Math.floor((cy + halfHeight) / SKY_TILE_SIZE);
+
+      for (let y = top; y <= bottom; y++) {
+        for (let x = left; x <= right; x++) {
+          const key = `${x},${y}`;
+          let tile = skyTiles.get(key);
+          if (!tile) {
+            tile = buildSkyTile(x, y);
+            skyTiles.set(key, tile);
+          }
+          ctx.fillStyle = "rgba(177,200,249,0.12)";
+          ctx.fill(tile.halos);
+          tile.paths.forEach((group, color) => {
+            group.forEach((points, intensity) => {
+              ctx.fillStyle = `rgba(${SKY_PALETTE[color]},${SKY_OPACITY[intensity]})`;
+              ctx.fill(points);
+            });
+          });
+        }
+      }
+
+      if (skyTiles.size > 160) {
+        for (const key of skyTiles.keys()) {
+          const [x, y] = key.split(",").map(Number);
+          if (x < left || x > right || y < top || y > bottom) skyTiles.delete(key);
+        }
+      }
+    };
+
     const drawNeb = (nebs: NebulaData[]) => {
       nebs.forEach(n => {
         const g = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, n.rx);
@@ -352,8 +417,30 @@ export default function StarChart({ onSelectWork, isWorkOpen = false }: StarChar
         ctx.globalAlpha = 1;
       });
     };
+    const backgroundStars = worldMap.allStars.filter(s => !s.work);
 
-    const drawStar = (sx: number, sy: number, rr: number, glowA: number, bodyA: number, clr?: { r: number; g: number; b: number }) => {
+    const drawStar = (sx: number, sy: number, rr: number, glowA: number, bodyA: number, clr?: StarData["color"], workShimmer?: number) => {
+      if (workShimmer !== undefined) {
+        rr = Math.max(2.45 + 0.32 * workShimmer, rr);
+        glowA = clamp(0.17 + glowA * 0.53 + workShimmer * 0.09, 0, 0.54);
+        bodyA = Math.min(0.94, 0.46 + bodyA * 0.32 + workShimmer * 0.17);
+
+        // Compact, tapered rays are dimmer than the core, even at peak shimmer.
+        const ray = Math.min(rr * 2.55, 13);
+        const taper = rr * 0.31;
+        ctx.beginPath();
+        ctx.moveTo(sx - ray, sy);
+        ctx.lineTo(sx - taper, sy - taper);
+        ctx.lineTo(sx, sy - ray * 0.85);
+        ctx.lineTo(sx + taper, sy - taper);
+        ctx.lineTo(sx + ray, sy);
+        ctx.lineTo(sx + taper, sy + taper);
+        ctx.lineTo(sx, sy + ray * 0.85);
+        ctx.lineTo(sx - taper, sy + taper);
+        ctx.closePath();
+        ctx.fillStyle = `rgba(204,220,255,${0.10 + workShimmer * 0.13})`;
+        ctx.fill();
+      }
       if (rr < 0.005) return;
       const cr = clr?.r ?? 200, cg = clr?.g ?? 215, cb = clr?.b ?? 255;
       if (glowA > 0.005 && rr * 5 > 0.01) {
@@ -372,7 +459,7 @@ export default function StarChart({ onSelectWork, isWorkOpen = false }: StarChar
 
     const drawLine = (x1: number, y1: number, x2: number, y2: number, a: number) => {
       ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
-      ctx.strokeStyle = `rgba(160,180,220,${a})`; ctx.lineWidth = 0.6; ctx.stroke();
+      ctx.strokeStyle = `rgba(160,180,220,${a})`; ctx.lineWidth = 0.68; ctx.stroke();
     };
 
     // 引力透镜：距黑洞 <250px 的星点向黑洞偏移
@@ -387,123 +474,71 @@ export default function StarChart({ onSelectWork, isWorkOpen = false }: StarChar
       return { sx, sy };
     };
 
-    const drawBlackHole = (cx: number, cy: number, time: number) => {
-      const pulse = 1 + Math.sin(time * 0.7) * 0.08;
-
-      for (let i = 4; i >= 0; i--) {
-        const r = (70 + i * 30) * pulse;
-        const g = ctx.createRadialGradient(cx, cy, r * 0.2, cx, cy, r);
-        g.addColorStop(0, "rgba(120,100,220,0)");
-        g.addColorStop(0.5, `rgba(100,60,180,${0.04 - i * 0.007})`);
-        g.addColorStop(1, "transparent");
-        ctx.fillStyle = g;
-        ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+    const drawBackgroundStars = (time: number) => {
+      const glow = view === "main" ? 0.22 : 0.2;
+      const body = view === "main" ? 0.75 : 0.7;
+      for (const star of backgroundStars) {
+        const orbiting = star.id.startsWith("bh-");
+        const twinkle = orbiting ? 0.84 + 0.16 * Math.sin(time * 0.85 + star.phase)
+          : 0.55 + 0.45 * Math.sin(time * 2 + star.phase);
+        let { x, y } = star;
+        if (star.depth === "near") {
+          x += Math.sin(time * 0.18 + star.phase) * 12;
+          y += Math.cos(time * 0.13 + star.phase * 1.7) * 8;
+        }
+        if (orbiting) {
+          const dx = x - BH_X, dy = y - BH_Y;
+          const distance = Math.hypot(dx, dy);
+          const angle = Math.atan2(dy, dx) + time * (0.15 / Math.max(distance / 60, 0.6));
+          x = BH_X + Math.cos(angle) * distance;
+          y = BH_Y + Math.sin(angle) * distance;
+        }
+        const { sx, sy } = lensStar(x, y);
+        if (orbiting) {
+          const brightness = star.brightness * twinkle;
+          drawStar(sx, sy, star.baseRadius * 0.68, brightness * 0.06, brightness * 0.32, star.color);
+          continue;
+        }
+        const sparkle = star.depth === "near" ? 0.64 + 0.36 * twinkle : 1;
+        drawStar(sx, sy, star.baseRadius * twinkle, star.brightness * glow * sparkle, star.brightness * body * sparkle, star.color);
       }
+    };
 
-      const tilt = Math.PI / 6;
-      const rings = [
-        { rx: 42, ry: 12, w: 4.5, color: "rgba(240,230,255,0.5)" },
-        { rx: 48, ry: 14, w: 3.5, color: "rgba(200,170,240,0.4)" },
-        { rx: 54, ry: 16, w: 3, color: "rgba(160,120,220,0.3)" },
-        { rx: 62, ry: 19, w: 2, color: "rgba(120,80,200,0.2)" },
-        { rx: 72, ry: 23, w: 1.5, color: "rgba(90,50,170,0.12)" },
-      ];
+    const drawBlackHole = (cx: number, cy: number, time: number, zoom: number) => {
+      const width = 2 * Math.min(284, w * 0.44 / zoom, h * 0.95 / zoom);
+      const textureWidth = width * BLACK_HOLE_DISC_WIDTH_SCALE;
+      if (width <= 0 ||
+          Math.abs(cx - camRef.current.cx) > w / (2 * zoom) + textureWidth / 2 ||
+          Math.abs(cy - camRef.current.cy) > h / (2 * zoom) + width * JET_REACH) return;
+
+      const { base, flow } = getBlackHoleTexture();
+      const height = textureWidth * base.height / base.width;
+      const glowRadius = Math.min(width * 0.46, h * 0.55 / zoom);
+
       ctx.save();
       ctx.translate(cx, cy);
-      ctx.rotate(tilt);
-      rings.forEach(r => {
-        ctx.beginPath();
-        ctx.ellipse(0, 0, r.rx * pulse, r.ry * pulse, 0, 0, Math.PI * 2);
-        ctx.strokeStyle = r.color;
-        ctx.lineWidth = r.w;
-        ctx.stroke();
-      });
+      const glow = ctx.createRadialGradient(0, 0, glowRadius * 0.12, 0, 0, glowRadius);
+      glow.addColorStop(0, "rgba(249,184,124,0.23)");
+      glow.addColorStop(0.30, "rgba(193,137,133,0.14)");
+      glow.addColorStop(0.65, "rgba(103,106,156,0.055)");
+      glow.addColorStop(1, "transparent");
+      ctx.fillStyle = glow;
+      ctx.fillRect(-glowRadius, -glowRadius, glowRadius * 2, glowRadius * 2);
 
-      for (let side = -1; side <= 1; side += 2) {
-        const jetLen = 160 + Math.sin(time * 1.3) * 30;
-        const grad = ctx.createLinearGradient(0, -side * 32 * pulse, 0, -side * jetLen);
-        grad.addColorStop(0, "rgba(180,140,240,0.35)");
-        grad.addColorStop(0.15, "rgba(140,100,220,0.2)");
-        grad.addColorStop(0.5, "rgba(100,60,200,0.08)");
-        grad.addColorStop(1, "transparent");
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.moveTo(-1.5, -side * 32 * pulse);
-        ctx.lineTo(1.5, -side * 32 * pulse);
-        ctx.lineTo(18, -side * jetLen);
-        ctx.lineTo(-18, -side * jetLen);
-        ctx.fill();
-        const coreGrad = ctx.createLinearGradient(0, -side * 30 * pulse, 0, -side * jetLen * 0.6);
-        coreGrad.addColorStop(0, "rgba(220,200,255,0.4)");
-        coreGrad.addColorStop(1, "transparent");
-        ctx.fillStyle = coreGrad;
-        ctx.beginPath();
-        ctx.moveTo(-0.5, -side * 30 * pulse);
-        ctx.lineTo(0.5, -side * 30 * pulse);
-        ctx.lineTo(0.5, -side * jetLen * 0.6);
-        ctx.lineTo(-0.5, -side * jetLen * 0.6);
-        ctx.fill();
-      }
-      for (let side = -1; side <= 1; side += 2) {
-        for (let j = 0; j < 8; j++) {
-          const tJet = (time * 0.6 + j * 0.4) % 1;
-          const py = -side * (32 * pulse + tJet * 150);
-          const alpha = (1 - tJet) * 0.6;
-          if (alpha > 0.02) {
-            const spread = tJet * 8;
-            const px = Math.sin(j * 3.7 + time * 2) * spread;
-            ctx.beginPath(); ctx.arc(px, py, 0.6 + tJet * 1.2, 0, Math.PI * 2);
-            ctx.fillStyle = `rgba(220,200,255,${alpha})`;
-            ctx.fill();
-          }
-        }
-      }
+      drawBlackHoleJets(ctx, time, width);
 
-      for (let i = 0; i < 50; i++) {
-        const orbit = 35 + (i % 5) * 8;
-        const speed = 0.2 + (i % 5) * 0.08;
-        const N = 20;
-        const pts: { x: number; y: number }[] = [];
-        for (let k = 0; k < N; k++) {
-          const ht = time - k * 0.015;
-          const ha = (i / 50) * Math.PI * 2 + ht * speed;
-          const hdr = orbit + Math.sin(ht * 1.8 + i) * 5;
-          pts.push({ x: Math.cos(ha) * hdr, y: Math.sin(ha) * hdr * 0.3 });
-        }
-        for (let k = 0; k < N - 1; k++) {
-          const t = k / (N - 1);
-          const alpha = 0.5 * (1 - t);
-          const w = 1.8 * (1 - t * 0.85);
-          if (alpha < 0.01) continue;
-          ctx.beginPath();
-          ctx.moveTo(pts[k].x, pts[k].y);
-          ctx.lineTo(pts[k + 1].x, pts[k + 1].y);
-          ctx.strokeStyle = `rgba(200,180,240,${alpha})`;
-          ctx.lineWidth = w;
-          ctx.stroke();
-        }
-        ctx.beginPath(); ctx.arc(pts[0].x, pts[0].y, 0.8, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(240,225,255,0.8)";
-        ctx.fill();
+      ctx.drawImage(base, -textureWidth / 2, -height / 2, textureWidth, height);
+      if (flow.length) {
+        const position = (time * 0.72 % 1) * flow.length;
+        const index = Math.floor(position);
+        const fraction = position - index;
+        ctx.globalAlpha = 1 - fraction;
+        ctx.drawImage(flow[index], -textureWidth / 2, -height / 2, textureWidth, height);
+        ctx.globalAlpha = fraction;
+        ctx.drawImage(flow[(index + 1) % flow.length], -textureWidth / 2, -height / 2, textureWidth, height);
       }
-
+      ctx.globalAlpha = 1;
       ctx.restore();
-
-      const phRing = 33 * pulse;
-      const pg = ctx.createRadialGradient(cx, cy, phRing * 0.85, cx, cy, phRing * 1.15);
-      pg.addColorStop(0, "rgba(180,160,240,0)");
-      pg.addColorStop(0.45, "rgba(220,200,255,0.7)");
-      pg.addColorStop(0.55, "rgba(240,220,255,0.8)");
-      pg.addColorStop(1, "rgba(160,140,220,0)");
-      ctx.fillStyle = pg;
-      ctx.beginPath(); ctx.arc(cx, cy, phRing * 1.15, 0, Math.PI * 2); ctx.fill();
-
-      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, 30 * pulse);
-      g.addColorStop(0, "#000");
-      g.addColorStop(0.7, "#040410");
-      g.addColorStop(1, "rgba(20,15,50,0.3)");
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(cx, cy, 30 * pulse, 0, Math.PI * 2); ctx.fill();
     };
 
     const render = (ts: number) => {
@@ -534,39 +569,20 @@ export default function StarChart({ onSelectWork, isWorkOpen = false }: StarChar
       ctx.scale(cam.zoom, cam.zoom);
       ctx.translate(-cam.cx, -cam.cy);
 
-      // 星云
+      drawDistantStars(cam);
       drawNeb(worldMap.nebulae);
+      drawBackgroundStars(t);
 
       const hovId = hoveredRef.current;
 
       if (view === "main") {
-        // 黑洞
-        drawBlackHole(1800, 1000, t);
-        // 背景星 + bhStars公转
-        worldMap.allStars.filter(s => !s.work).forEach(s => {
-          const tw = 0.55 + 0.45 * Math.sin(t * 2 + s.phase);
-          let sx = s.x, sy = s.y;
-          if (s.depth === "near") {
-            sx += Math.sin(t * 0.18 + s.phase) * 12;
-            sy += Math.cos(t * 0.13 + s.phase * 1.7) * 8;
-          }
-          // bh星绕黑洞公转
-          if (s.id.startsWith("bh-")) {
-            const dx = s.x - BH_X, dy = s.y - BH_Y;
-            const dist = Math.hypot(dx, dy);
-            const angle = Math.atan2(dy, dx) + t * (0.15 / Math.max(dist / 60, 0.6));
-            sx = BH_X + Math.cos(angle) * dist;
-            sy = BH_Y + Math.sin(angle) * dist;
-          }
-          const ls = lensStar(sx, sy);
-          drawStar(ls.sx, ls.sy, s.baseRadius * tw, s.brightness * 0.22, s.brightness * 0.75, s.color);
-        });
+        drawBlackHole(1800, 1000, t, cam.zoom);
 
         // 星座
         worldMap.constData.forEach(cd => {
           const isRegionHov = hoveredRegionRef.current === cd.id;
           const isHov = isRegionHov || (!!hovId && cd.stars.some(s => s.id === hovId));
-          const la = isHov ? 0.5 : 0.22;
+          const la = isHov ? 0.5 : 0.27;
 
           // 骨架连线
           cd.connections.forEach(([a, b]) => {
@@ -579,43 +595,25 @@ export default function StarChart({ onSelectWork, isWorkOpen = false }: StarChar
             const ls = lensStar(s.x, s.y);
             drawStar(ls.sx, ls.sy, s.baseRadius * tw * (hl ? 1.6 : 1),
               s.brightness * (isHov || hl ? 0.5 : 0.2),
-              s.brightness * (hl ? 1 : 0.7));
+              s.brightness * (hl ? 1 : 0.7), undefined, s.work ? (tw - 0.1) / 0.9 : undefined);
           });
         });
       } else {
-        // 分区视图
-        worldMap.allStars.filter(s => !s.work).forEach(s => {
-          const tw = 0.55 + 0.45 * Math.sin(t * 2 + s.phase);
-          let sx = s.x, sy = s.y;
-          if (s.depth === "near") {
-            sx += Math.sin(t * 0.18 + s.phase) * 12;
-            sy += Math.cos(t * 0.13 + s.phase * 1.7) * 8;
-          }
-          if (s.id.startsWith("bh-")) {
-            const dx = s.x - BH_X, dy = s.y - BH_Y;
-            const dist = Math.hypot(dx, dy);
-            const angle = Math.atan2(dy, dx) + t * (0.15 / Math.max(dist / 60, 0.6));
-            sx = BH_X + Math.cos(angle) * dist;
-            sy = BH_Y + Math.sin(angle) * dist;
-          }
-          const ls = lensStar(sx, sy);
-          drawStar(ls.sx, ls.sy, s.baseRadius * tw, s.brightness * 0.2, s.brightness * 0.7, s.color);
-        });
-
         if (activeId) {
           // 中心视图：画黑洞 + 显示全部星座星
           if (activeId === "center") {
-            drawBlackHole(1800, 1000, t);
+            drawBlackHole(1800, 1000, t, cam.zoom);
             worldMap.constData.forEach(cd => {
               cd.stars.forEach(s => {
                 const tw = 0.55 + 0.45 * Math.sin(t * 2 + s.phase);
                 const ls = lensStar(s.x, s.y);
-                drawStar(ls.sx, ls.sy, s.baseRadius * tw, s.brightness * 0.3, s.brightness * 0.7);
+                drawStar(ls.sx, ls.sy, s.baseRadius * tw, s.brightness * 0.3, s.brightness * 0.7,
+                  undefined, s.work ? (tw - 0.1) / 0.9 : undefined);
               });
             });
           } else {
             // 星座分区视图：画黑洞 + 其他星座星（暗）
-            drawBlackHole(1800, 1000, t);
+            drawBlackHole(1800, 1000, t, cam.zoom);
             worldMap.constData.forEach(otherCd => {
               if (otherCd.id === activeId) return; // 跳过当前星座，后面会画
               otherCd.stars.forEach(s => {
@@ -641,7 +639,7 @@ export default function StarChart({ onSelectWork, isWorkOpen = false }: StarChar
             // 骨架连线
             cd.connections.forEach(([a, b]) => {
               const bothMatch = !selTag || (matchingIds.has(cd.stars[a].id) && matchingIds.has(cd.stars[b].id));
-              drawLine(cd.stars[a].x, cd.stars[a].y, cd.stars[b].x, cd.stars[b].y, selTag ? (bothMatch ? 0.25 : 0.03) : 0.28);
+              drawLine(cd.stars[a].x, cd.stars[a].y, cd.stars[b].x, cd.stars[b].y, selTag ? (bothMatch ? 0.25 : 0.03) : 0.33);
             });
 
             // 匹配星之间的连线（tag 内连线）
@@ -670,7 +668,8 @@ export default function StarChart({ onSelectWork, isWorkOpen = false }: StarChar
                 ctx.beginPath(); ctx.arc(ls.sx, ls.sy, s.baseRadius * sz * 4, 0, Math.PI * 2);
                 ctx.strokeStyle = `rgba(180,200,240,0.3)`; ctx.lineWidth = 0.5; ctx.stroke();
               }
-              drawStar(ls.sx, ls.sy, s.baseRadius * tw * sz * (hl ? 1.3 : 1), ga, ba);
+              drawStar(ls.sx, ls.sy, s.baseRadius * tw * sz * (hl ? 1.3 : 1), ga, ba,
+                undefined, s.work && (!selTag || boosted) ? (tw - 0.1) / 0.9 : undefined);
             });
           }
         }

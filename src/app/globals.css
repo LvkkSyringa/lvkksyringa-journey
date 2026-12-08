@@ -269,37 +269,50 @@ body::-webkit-scrollbar {
   }
 }
 
-@media (max-width: 1024px), (max-height: 760px) {
+.about-panel {
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 4.75rem clamp(1rem, 3vw, 2.5rem) 1.5rem;
+}
+
+.about-panel::-webkit-scrollbar {
+  display: none;
+}
+
+.about-panel-inner {
+  display: grid;
+  min-height: 100%;
+  align-content: center;
+  grid-template-columns: minmax(0, 26rem) 1fr minmax(0, 25rem);
+  grid-template-areas:
+    "profile . games"
+    "photography . games";
+  gap: clamp(1rem, 2vw, 1.75rem);
+}
+
+.about-card-profile {
+  grid-area: profile;
+}
+
+.about-card-photography {
+  grid-area: photography;
+}
+
+.about-card-games {
+  grid-area: games;
+  align-self: center;
+}
+
+@media (max-width: 1024px) {
   .about-panel {
     pointer-events: auto;
-    overflow-y: auto;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-    padding: 5.25rem 1rem 1.5rem;
-  }
-
-  .about-panel::-webkit-scrollbar {
-    width: 0;
-    height: 0;
-    display: none;
   }
 
   .about-panel-inner {
-    display: grid;
-    gap: 1rem;
-    height: auto;
-    min-height: 100%;
     max-width: 42rem;
-  }
-
-  .about-card {
-    position: relative !important;
-    inset: auto !important;
-    left: auto !important;
-    right: auto !important;
-    top: auto !important;
-    bottom: auto !important;
-    width: 100% !important;
+    align-content: start;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "profile" "photography" "games";
   }
 }
 
